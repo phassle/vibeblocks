@@ -478,7 +478,7 @@ api('/api/config',null).then(d=>{$('create-key-label').hidden=!d.needsKey;$('cre
 $('share').addEventListener('click',async ()=>{
  const link=location.origin+'/?code='+room;
  if(typeof navigator.share==='function'){
-   try{await navigator.share({title:'Play Vibe Blocks with me',text:'Open the link or enter world code '+room+'.',url:link});return;}
+   try{await navigator.share({title:'Play VibeBlocks with me',text:'Open the link or enter world code '+room+'.',url:link});return;}
    catch(e){if(e.name==='AbortError')return;}
  }
  try{await navigator.clipboard.writeText(link);message('Link copied. Send it to your friend.');}
