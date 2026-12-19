@@ -11,7 +11,9 @@ async function req(p,d=null,h={},bound=env){
  const r=await worker.fetch(new Request(base+p,{method:d===null?'GET':'POST',headers:{...h,...(d===null?{}:{'content-type':'application/json'})},...(d===null?{}:{body:JSON.stringify(d)})}),bound);
  return {status:r.status,data:r.headers.get('content-type').includes('application/json')?await r.json():await r.text()};
 }
-const start=await req('/');assert.equal(start.status,200);assert.match(start.data,/Vibe Blocks/);
+const start=await req('/');assert.equal(start.status,200);assert.match(start.data,/<title>VibeBlocks<\/title>/);
+assert.equal((start.data.match(/(?:◆<\/b> |◆ )VibeBlocks/g)||[]).length,2);
+assert.match((await req("/app.js?v=ride4en")).data,/Play VibeBlocks with me/);
 assert.match(start.data,/<html lang="en">/);
 assert.match(start.data,/>Create world</);
 assert.match(start.data,/>Join world</);
