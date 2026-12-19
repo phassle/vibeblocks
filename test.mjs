@@ -12,11 +12,20 @@ async function req(p,d=null,h={},bound=env){
  return {status:r.status,data:r.headers.get('content-type').includes('application/json')?await r.json():await r.text()};
 }
 const start=await req('/');assert.equal(start.status,200);assert.match(start.data,/Vibe Blocks/);
+assert.match(start.data,/<html lang="en">/);
+assert.match(start.data,/>Create world</);
+assert.match(start.data,/>Join world</);
+assert.match(start.data,/\/app\.js\?v=ride4en/);
+const models=(await req('/models.json?v=ride4en')).data;
+assert.deepEqual(Object.keys(models.avatar.limbRanges).sort(),['leftArm','leftLeg','rightArm','rightLeg']);
+for(const {start,count,pivot} of Object.values(models.avatar.limbRanges)) {
+ assert.equal(start%3,0);assert.equal(count%3,0);assert(count>0);assert.equal(pivot.length,3);
+}
 assert.equal((await req('/_worker.js')).status,404);
 assert.equal((await req('/api/config')).data.needsKey,true);
 assert.equal((await req('/api/create',{key:'bad'})).status,403);
 assert.equal((await req('/api/create',{key:'test-world-gate'},{origin:'https://wrong.test'})).status,403);
-assert.equal((await req('/api/join?code=ABC123',{})).status,400);
+assert.deepEqual(await req('/api/join?code=ABC123',{}),{status:400,data:{error:'Enter a six-character world code.'}});
 const created=await req('/api/create',{key:'test-world-gate',avatar:{color:'lilac',hat:'leaf'}});
 assert.equal(created.status,201);
 const own=created.data,code=own.code;
@@ -29,7 +38,17 @@ assert.deepEqual(guest.players.find(p=>p.id===own.me.id).avatar,{color:'lilac',h
 const oh={'x-vb-player':own.player},gh={'x-vb-player':guest.player};
 const action=(a,d,h,room=code)=>req('/api/'+a+'?code='+room,d,h);
 const p={x:.5,y:1,z:4.7,yaw:1.04};
-assert.equal((await action('sync',{pos:p,rev:0},gh)).status,200);
+assert.equal((await action('sync',{pos:{...p,vehicle:'sea',heading:1.55},rev:0},gh)).status,200);
+const seen=(await action('sync',{pos:{...p,z:4.7},rev:0},oh)).data.players.find(p=>p.id===guest.me.id);
+assert.equal(seen.pos.vehicle,'sea');assert(Math.abs(seen.pos.heading-1.55)<.00001);
+const parked={id:'sea',x:.5,y:1,z:2.4,heading:1.55};
+const parkedPose=(await action('sync',{pos:{...p,parked},rev:0},gh)).data.players.find(p=>p.id===guest.me.id).pos;
+assert.equal(parkedPose.vehicle,'');assert.equal(parkedPose.parked.id,parked.id);assert.equal(parkedPose.parked.z,parked.z);
+const viewedCar=(await action('sync',{pos:p,rev:0},oh)).data.players.find(p=>p.id===guest.me.id).pos.parked;
+assert.equal(viewedCar.id,'sea');assert(Math.abs(viewedCar.heading-1.55)<.00001);
+assert(!('parked' in (await action('sync',{pos:{...p,vehicle:'sea',parked},rev:0},gh)).data.players.find(p=>p.id===guest.me.id).pos));
+assert(!('parked' in (await action('sync',{pos:{...p,parked:{...parked,id:'fake'}},rev:0},gh)).data.players.find(p=>p.id===guest.me.id).pos));
+assert.equal((await action('sync',{pos:{...p,vehicle:'fake'},rev:0},gh)).data.players.find(p=>p.id===guest.me.id).pos.vehicle,'');
 assert(!('edits' in (await action('sync',{pos:{...p,z:4.8},rev:0},oh)).data));
 const edit={x:1,y:1,z:5,kind:6}; 
 assert.equal((await action('edit',edit,gh)).status,403);
@@ -52,4 +71,13 @@ assert.equal((await action('edit',edit,gh,second.code)).status,401);
 const unrelated=(await req('/api/join?code='+second.code,{}, {'x-vb-owner':own.owner})).data;
 assert(!unrelated.me.owner&&!unrelated.me.build);assert.deepEqual(unrelated.edits,{});
 assert(!JSON.stringify(sync).includes(own.owner));assert(!JSON.stringify(sync).includes(guest.player));
-console.log('PASS: Owner + visitor, six-character room, anonymous avatars/position, grant/revoke, persisted edits/rejoin, permissions, and separate rooms.');
+const edge={x:24,y:1,z:24,yaw:0,vehicle:'sea'};
+const edgeState=(await action('sync',{pos:edge,rev:1},oh)).data.players.find(p=>p.id===own.me.id).pos;
+assert.equal(edgeState.x,24);assert.equal(edgeState.z,24);
+const edgeEdit=await action('edit',{x:24,y:1,z:24,kind:5},oh);
+assert.equal(edgeEdit.status,200);assert.equal(edgeEdit.data.edits['24,1,24'],5);
+assert.equal((await action('edit',{x:32,y:1,z:24,kind:5},oh)).status,400);
+const persistedEdge=await req('/api/join?code='+code,{},{'x-vb-owner':own.owner});
+assert.equal(persistedEdge.data.edits['24,1,24'],5);assert.equal(persistedEdge.data.edits['1,1,5'],6);
+
+console.log('PASS: Owner + visitor, six-character room, anonymous avatars/position, grant/revoke, persisted edits/rejoin, shared parked/driving pose, permissions, and separate rooms.');
