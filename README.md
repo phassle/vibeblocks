@@ -1,4 +1,6 @@
-# Vibe Blocks
+# VibeBlocks
+
+**[Play VibeBlocks now](https://vibeblocks.phasslefy.ai/)**
 
 A small, shared block town that runs in the browser. Explore in third person with your own animated avatar, drive through the streets, and build with friends. The town is 64 × 64 blocks and supports up to 16 active connections per world.
 
